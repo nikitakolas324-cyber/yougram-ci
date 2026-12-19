@@ -1,0 +1,61 @@
+name: Update proxy list
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+    - cron: "0 18 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: proxy-list
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Deps
+        run: python3 -m pip install --quiet telethon
+
+      - name: Scan public mtproto channels
+        run: |
+          python3 tools/scan_proxies.py > astralyou/keys/alive.json
+          n=$(python3 -c "import json;print(len(json.load(open('astralyou/keys/alive.json'))))")
+          echo "живых прокси: $n"
+          if [ "$n" -lt 2 ]; then
+            echo "::warning::живых прокси меньше двух - старую пачку не трогаю"
+            git checkout -- astralyou/keys/alive.json
+            exit 0
+          fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Publish signed list to mirrors
+        env:
+          SUPABASE_URL: https://bcbrumbsivdosqbcbuex.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NETLIFY_DEPLOY_HOOK: ${{ secrets.NETLIFY_DEPLOY_HOOK }}
+        run: python3 tools/upload_proxies.py --push --out proxies.json
+
+      - name: Refresh build-time seed
+        run: |
+          python3 tools/gen_seed.py \
+            --alive astralyou/keys/alive.json \
+            --key astralyou/keys/proxy-hmac.key \
+            --urls "https://bcbrumbsivdosqbcbuex.supabase.co/storage/v1/object/public/astralyou-config/proxies.json,https://astralyougram.netlify.app/files/proxies.json" \
+            --out TMessagesProj/src/main/java/com/astralyou/proxies --top 10
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add astralyou/keys/alive.json TMessagesProj/src/main/java/com/astralyou/proxies/AstralyouProxySeed.java
+          if git diff --cached --quiet; then echo "обновлений нет"; exit 0; fi
+          git commit -m "proxy: свежий проверенный список [skip ci] $(date -u +%FT%TZ)"
+          git push origin HEAD:main

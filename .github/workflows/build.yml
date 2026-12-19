@@ -1,0 +1,143 @@
+name: Yougram Build
+
+on:
+  # только вручную: пуши не должны запускать сборку
+  workflow_dispatch:
+    inputs:
+      appType:
+        description: "Flavor (full = Python и плагины)"
+        required: false
+        default: full
+        type: choice
+        options: [full, lite]
+      minApi:
+        description: "ABI"
+        required: false
+        default: arm64
+        type: choice
+        options: [arm64, afat, armv7, x86, x64]
+      release:
+        description: "Выложить APK в релиз"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  apk:
+    name: ${{ inputs.appType || 'full' }}-${{ inputs.minApi || 'arm64' }}
+    runs-on: ubuntu-latest
+    # inputs доступны только в job-level env (в workflow-level GitHub их не принимает)
+    env:
+      APP_TYPE: ${{ inputs.appType || 'full' }}
+      MIN_API: ${{ inputs.minApi || 'arm64' }}
+      # (env GITHUB_TOKEN намеренно не задаём: перекрывал встроенный)
+      PROXY_LIST_URLS: https://bcbrumbsivdosqbcbuex.supabase.co/storage/v1/object/public/astralyou-config/proxies.json,https://astralyougram.netlify.app/files/proxies.json
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Python deps
+        run: python3 -m pip install --quiet Pillow requests telethon
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Put API keys and signing
+        env:
+          TELEGRAM_API_KEYS: ${{ secrets.TELEGRAM_API_KEYS }}
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          PROXY_HMAC_KEY: ${{ secrets.PROXY_HMAC_KEY }}
+        run: |
+          set -e
+          if [ -n "$TELEGRAM_API_KEYS" ]; then
+            printf '%s\n' "$TELEGRAM_API_KEYS" > API_KEYS
+          elif [ -f astralyou/keys/telegram_api ]; then
+            cp astralyou/keys/telegram_api API_KEYS
+          else
+            cp astralyou/keys/telegram_api.example API_KEYS
+          fi
+          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
+            printf '%s' "$SIGNING_KEYSTORE_B64" > astralyou/keys/astralyou-release.p12.b64
+          fi
+          if [ -n "$PROXY_HMAC_KEY" ]; then
+            printf '%s\n' "$PROXY_HMAC_KEY" > astralyou/keys/proxy-hmac.key
+          fi
+          base64 -d astralyou/keys/astralyou-release.p12.b64 > TMessagesProj/config/astralyou-release.p12
+          ls -l TMessagesProj/config/astralyou-release.p12
+
+      - name: Apply Astralyou mod
+        run: bash astralyou/apply.sh
+
+      - name: Free disk space
+        run: |
+          # раннер забит необязательным софтом; нативная сборка съедает десятки ГБ
+          sudo rm -rf /usr/local/.ghcup /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+
+      - name: Android SDK packages
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;29.0.14206865" "cmake;4.0.2"
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          BP=$(command -v python3.11 || true); [ -n "$BP" ] || BP=$(python3 -c "import sys;print(sys.executable)")
+          export BUILD_PYTHON="$BP"
+          echo "variant: $VARIANT python=$BP"
+          ./gradlew --no-daemon --max-workers=3 \
+            -Dorg.gradle.jvmargs="-Xmx7g -XX:MaxMetaspaceSize=1g" \
+            :TMessagesProj:assemble"$VARIANT" 2>&1 | tee build.log
+
+      - name: Collect artifacts
+        continue-on-error: true
+        run: |
+          mkdir -p out
+          find TMessagesProj/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
+          ls -l out
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yougram-${{ env.APP_TYPE }}-${{ env.MIN_API }}
+          path: |
+            out/*.apk
+            build.log
+          if-no-files-found: warn
+
+      - name: Log tail on failure
+        if: failure()
+        run: tail -n 300 build.log || true
+
+  release:
+    name: Выложить APK
+    needs: apk
+    if: inputs.release == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Yougram-${{ inputs.appType || 'full' }}-${{ inputs.minApi || 'arm64' }}
+          path: dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-$(date -u +%Y%m%d-%H%M)"
+          gh release create "$tag" dist/*.apk --title "Yougram $tag" --notes "Сборка Yougram (appType=${{ inputs.appType || 'full' }}, abi=${{ inputs.minApi || 'arm64' }}). Внутренняя тест-сборка."
+          echo "url=$(gh release view "$tag" --json html_url -q .html_url)"

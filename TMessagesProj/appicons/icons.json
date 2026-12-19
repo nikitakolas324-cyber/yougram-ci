@@ -1,0 +1,144 @@
+{
+  "defaultMonochrome": "@drawable/ic_monochrome",
+  "icons": [
+    {
+      "id": "default",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Классика",
+      "color": "#000000",
+      "description": "@yougram",
+      "resource": "ic_launcher",
+      "component": "DefaultIcon",
+      "round": true
+    },
+    {
+      "id": "beta",
+      "resource": "ic_launcher_beta",
+      "monochrome": "@drawable/ic_monochrome_beta",
+      "assetsOnly": true
+    },
+    {
+      "id": "monet",
+      "titleRes": "AppIconMonet",
+      "descriptionRes": "AppIconMonetInfo",
+      "background": "@color/ic_background_monet",
+      "foreground": "@drawable/ic_foreground_monet",
+      "monochrome": "none",
+      "availability": "monet",
+      "legacy": false
+    },
+    {
+      "id": "snowy",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Снежная",
+      "color": "#769ffc",
+      "description": "@yougram"
+    },
+    {
+      "id": "tropics",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Тропики",
+      "color": "#dc5aab",
+      "description": "@yougram"
+    },
+    {
+      "id": "fluffy",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Пушистик",
+      "color": "#8e58fb",
+      "description": "@yougram"
+    },
+    {
+      "id": "bright",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Яркая",
+      "color": "#ae3afb",
+      "description": "@yougram"
+    },
+    {
+      "id": "neon",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Неон",
+      "color": "#0d1d90",
+      "description": "@yougram"
+    },
+    {
+      "id": "drop",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Капля",
+      "color": "#33a7fb",
+      "description": "@yougram"
+    },
+    {
+      "id": "gloss",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Глянец",
+      "color": "#8f19ef",
+      "description": "@yougram"
+    },
+    {
+      "id": "midnight",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Полночь",
+      "color": "#212a90",
+      "description": "@yougram"
+    },
+    {
+      "id": "summer",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Лето",
+      "color": "#51bcd9",
+      "description": "@yougram"
+    },
+    {
+      "id": "autumn",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Осень",
+      "color": "#fc6d52",
+      "description": "@yougram"
+    },
+    {
+      "id": "spring",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Весна",
+      "color": "#fc8ae5",
+      "description": "@yougram"
+    },
+    {
+      "id": "winterpack",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Зима",
+      "color": "#6b95fb",
+      "description": "@yougram"
+    },
+    {
+      "id": "volume",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Объёмная",
+      "color": "#9649fc",
+      "description": "@yougram"
+    },
+    {
+      "id": "newyear",
+      "author": "yougram",
+      "authorName": "Yougram",
+      "title": "Новогодняя",
+      "color": "#2b5fc6",
+      "description": "@yougram"
+    }
+  ]
+}
